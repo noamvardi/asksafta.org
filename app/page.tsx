@@ -165,8 +165,8 @@ export default function Home() {
 
   return (
     <main className="min-h-screen px-4 pt-8 md:pt-12 pb-16 md:pb-24 relative overflow-hidden">
-      {/* Background decorative questions */}
-      <div className="fixed inset-0 pointer-events-none z-0">
+      {/* Background decorative questions - hidden on mobile */}
+      <div className="hidden md:block fixed inset-0 pointer-events-none z-0">
         {exampleQuestions.map((question, index) => {
           const pos = questionPositions[index]
           
