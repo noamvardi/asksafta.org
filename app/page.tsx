@@ -308,7 +308,7 @@ export default function Home() {
             For an article in <em>Leviathan Jewish Journal</em>
           </p>
           <p className="text-xs text-stone-400 mt-4">
-            asksafta.org
+            asksafta.org - reach out to nvardi@ucsc.edu with questions
           </p>
         </div>
       </div>

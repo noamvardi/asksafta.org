@@ -13,17 +13,36 @@ async function addToGoogleSheets(submission: {
   email: string
   timestamp: string
 }) {
-  try {
-    // Get service account credentials from environment variable
-    const credentialsJson = process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS
-    if (!credentialsJson) {
-      throw new Error('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS not set')
-    }
+  // Check if credentials are configured
+  const credentialsJson = process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS
+  if (!credentialsJson) {
+    console.warn('Google Sheets not configured: GOOGLE_SERVICE_ACCOUNT_CREDENTIALS not set')
+    console.warn('Available env vars:', Object.keys(process.env).filter(k => k.includes('GOOGLE')))
+    return false // Return false instead of throwing
+  }
 
-    const credentials = JSON.parse(credentialsJson)
-    const spreadsheetId = process.env.GOOGLE_SHEET_ID
-    if (!spreadsheetId) {
-      throw new Error('GOOGLE_SHEET_ID not set')
+  const spreadsheetId = process.env.GOOGLE_SHEET_ID
+  if (!spreadsheetId) {
+    console.warn('Google Sheets not configured: GOOGLE_SHEET_ID not set')
+    return false // Return false instead of throwing
+  }
+
+  try {
+    // Try to parse the JSON - handle both escaped and unescaped formats
+    let credentials
+    try {
+      credentials = JSON.parse(credentialsJson)
+    } catch (parseError) {
+      // If parsing fails, try unescaping first (Vercel sometimes escapes JSON)
+      try {
+        const unescaped = credentialsJson.replace(/\\"/g, '"').replace(/\\n/g, '\n')
+        credentials = JSON.parse(unescaped)
+      } catch (secondError) {
+        console.error('Failed to parse GOOGLE_SERVICE_ACCOUNT_CREDENTIALS:', parseError)
+        console.error('Credentials length:', credentialsJson.length)
+        console.error('First 100 chars:', credentialsJson.substring(0, 100))
+        return false
+      }
     }
 
     // Authenticate with Google Sheets API
@@ -61,7 +80,7 @@ async function addToGoogleSheets(submission: {
     return true
   } catch (error) {
     console.error('Error adding to Google Sheets:', error)
-    throw error
+    return false // Return false on error instead of throwing
   }
 }
 
@@ -86,12 +105,11 @@ export async function POST(request: NextRequest) {
 
     // In production/serverless, save to Google Sheets
     if (isServerless) {
-      try {
-        await addToGoogleSheets(submission)
-      } catch (sheetsError) {
-        console.error('Error saving to Google Sheets:', sheetsError)
-        // Still return success - don't fail the submission if sheets fails
-        // You might want to add fallback email notification here if needed
+      const sheetsResult = await addToGoogleSheets(submission)
+      if (!sheetsResult) {
+        console.warn('Submission received but not saved to Google Sheets (credentials not configured)')
+        // Still return success - don't fail the submission
+        // TODO: Set up Google Sheets credentials in Vercel environment variables
       }
     } else {
       // Local development: save to filesystem AND try Google Sheets if configured
